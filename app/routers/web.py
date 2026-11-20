@@ -12,6 +12,7 @@ from app.analytics.list_of_tickers_generator import (
     select_list_of_tickers_gt_df,
 )
 from app.analytics.ytd_chart import build_ytd_chart_json
+from app.api.yfinance_client import SingleStockYFinance
 from app.db_storage.database import get_db
 from app.dependencies import get_metrics_repo
 from app.routers.returns import _get_returns
@@ -88,6 +89,16 @@ def view_overview(
     )
 
 
+@router.get("/views/single-stock", response_class=HTMLResponse)
+def view_single_stock(request: Request):
+    stock_data = SingleStockYFinance(ticker)
+    return templates.TemplateResponse(
+        request=request,
+        name="views/overview.html",
+        context={"chart_json": chart_json, "n_days": 5, "highs": highs, "lows": lows},
+    )
+
+
 @router.get("/views/standard-returns", response_class=HTMLResponse)
 def view_standard_returns(
     request: Request,
@@ -157,43 +168,6 @@ def view_charts(
         name="views/charts.html",
         context={"chart_json": chart_json},
     )
-
-
-"""
-all to be deleted?
-@router.get("/", response_class=HTMLResponse)
-def dashboard(
-    request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
-    repo: MetricsRepository = Depends(get_metrics_repo),
-):
-    chart_json = build_ytd_chart_json(conn)
-    highs, lows = _query_breakouts(repo, n=5)
-    rows, total_count = _query_tickers(conn, mc=2_000_000_000, q="", limit=50)
-
-    max_date = repo.get_max_trading_date()
-    start = date(max_date.year, 1, 1)
-    returns_dict = _get_returns(repo, start, max_date, mc=2_000_000_000)
-
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "chart_json": chart_json,
-            "extra_tickers": "",
-            "n_days": 5,
-            "highs": highs,
-            "lows": lows,
-            "rows": rows,
-            "total_count": total_count,
-            "mc": 2_000_000_000,
-            "q": "",
-            "limit": 50,
-            "end_date": returns_dict["data"],
-            "data_returns": returns_dict["data"],
-        },
-    )
-"""
 
 
 @router.get("/partials/breakouts", response_class=HTMLResponse)
