@@ -25,6 +25,8 @@ def _get_returns(repo: MetricsRepository, start: date, end: date, mc: int) -> di
     }
 
 
+# TODO: not in use?
+"""
 @router.get("/ytd", response_model=ReturnsResponse)
 def get_ytd_returns(
     mc: int = Query(2_000_000_000, ge=0),
@@ -45,3 +47,4 @@ def get_custom_returns(
     if start > end:
         raise HTTPException(400, "start must be <= end")
     return _get_returns(repo, start, end, mc)
+"""

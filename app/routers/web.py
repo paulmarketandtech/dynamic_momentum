@@ -89,9 +89,14 @@ def view_overview(
     )
 
 
-@router.get("/views/single-stock", response_class=HTMLResponse)
+@router.get("/views/single-stock/{ticker}", response_class=HTMLResponse)
 def view_single_stock(request: Request):
     stock_data = SingleStockYFinance(ticker)
+    return {
+        "stock_basic_data": stock_data.get_ticker_info(),
+        "stock_momentum": stock_data.get_ticker_momentum(),
+        "stock_news": stock_data.get_ticker_news(),
+    }
     return templates.TemplateResponse(
         request=request,
         name="views/overview.html",
