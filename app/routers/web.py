@@ -138,6 +138,30 @@ def view_custom_returns(
     )
 
 
+@router.get("/partials/custom-returns", response_class=HTMLResponse)
+def partial_custom_returns(
+    request: Request,
+    start_date: date,
+    end_date: date,
+    mc: int = 2_000_000_000,
+    top_n: int = 25,
+    repo: MetricsRepository = Depends(get_metrics_repo),
+):
+    """It creates the table for view_custom_returns()"""
+    context = _build_custom_returns_context(
+        repo=repo,
+        start_date=start_date,
+        end_date=end_date,
+        mc=mc,
+        top_n=top_n,
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/custom_returns_table.html",
+        context=context,
+    )
+
+
 @router.get("/views/universe", response_class=HTMLResponse)
 def view_universe(
     request: Request,
@@ -170,12 +194,15 @@ def view_charts(
     )
 
 
+# TODO: to be deleted?
+"""
 @router.get("/partials/breakouts", response_class=HTMLResponse)
 def partial_breakouts(
     request: Request,
     n: int = 5,
     repo: MetricsRepository = Depends(get_metrics_repo),
 ):
+    #Returns 52 week highs/lows for the last n days
     highs, lows = _query_breakouts(repo, n=n)
     return templates.TemplateResponse(
         request=request,
@@ -200,29 +227,7 @@ def partial_ytd_returs(
     )
 
 
-@router.get("/partials/custom-returns", response_class=HTMLResponse)
-def partial_custom_returns(
-    request: Request,
-    start_date: date,
-    end_date: date,
-    mc: int = 2_000_000_000,
-    top_n: int = 25,
-    repo: MetricsRepository = Depends(get_metrics_repo),
-):
-    context = _build_custom_returns_context(
-        repo=repo,
-        start_date=start_date,
-        end_date=end_date,
-        mc=mc,
-        top_n=top_n,
-    )
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/custom_returns_table.html",
-        context=context,
-    )
-
-
+# Not in use?
 @router.get("/partials/tickers", response_class=HTMLResponse)
 def partial_tickers(
     request: Request,
@@ -245,6 +250,7 @@ def partial_tickers(
     )
 
 
+# Not in use?
 @router.get("/partials/ytd-chart", response_class=HTMLResponse)
 def partial_ytd_chart(
     request: Request,
@@ -258,3 +264,4 @@ def partial_ytd_chart(
         name="partials/ytd_chart.html",
         context={"chart_json": chart_json},
     )
+"""
