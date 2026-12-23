@@ -8,9 +8,13 @@ class SingleStockYFinance:
         self.ticker = yf.Ticker(symbol.upper())
 
     def get_ticker_info(self):
-        dvd_value = self.ticker.info["lastDividendValue"]
-        dvd_date = datetime.fromtimestamp(self.ticker.info["lastDividendDate"])
-        dvd_date_formatted = dvd_date.strftime("%Y-%m-%d")
+        try:
+            dvd_value = self.ticker.info["lastDividendValue"]
+            dvd_date = datetime.fromtimestamp(self.ticker.info["lastDividendDate"])
+            dvd_date_formatted = dvd_date.strftime("%Y-%m-%d")
+            last_dvd = f"\nLast dvd: ${dvd_value}, {dvd_date_formatted}\n"
+        except KeyError:
+            last_dvd = f"\nNo DVD for {self.ticker.info['symbol']}"
 
         daily_prec_change = (
             (self.ticker.info["currentPrice"] - self.ticker.info["previousClose"])
@@ -19,7 +23,6 @@ class SingleStockYFinance:
         )
         basic_info = f"""${self.ticker.info['symbol']} {self.ticker.info['longName']}\n
         {self.ticker.info['longBusinessSummary']}\n
-        Last dvd: ${dvd_value}, {dvd_date_formatted}\n
         Current Price: ${self.ticker.info['currentPrice']}, {round(daily_prec_change, 2)}%\n
         Market Cap: ${self.ticker.info['marketCap']:_}\n
         52 Week High: ${self.ticker.info['fiftyTwoWeekHigh']}\n
@@ -28,7 +31,7 @@ class SingleStockYFinance:
         Volume: {self.ticker.info['volume']:_}\n
         Average Volume: {self.ticker.info['averageVolume']:_}"""
 
-        return basic_info
+        return basic_info + last_dvd
 
     def get_ticker_momentum(self):
 
