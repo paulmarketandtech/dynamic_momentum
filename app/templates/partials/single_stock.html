@@ -1,0 +1,11 @@
+<p class="badge-count">Showing {{ rows|length }} of {{ total_count }} stocks</p>
+<div style="max-height: 450px; overflow-y: auto;">
+{% if ticker %}
+  <p>{{stock_basic_data}}</p>
+  <p>{{stock_momentum}}</p>
+  <p>{{stock_news}}</p>
+{% else %}
+  <tr><td colspan="2">No data for {{ticker}}.</td></tr>
+{% endif %}
+</div>
+

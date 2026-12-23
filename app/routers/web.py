@@ -80,27 +80,37 @@ def view_overview(
     conn: sqlite3.Connection = Depends(get_db),
     repo: MetricsRepository = Depends(get_metrics_repo),
 ):
-    chart_json = build_ytd_chart_json(conn)
     highs, lows = _query_breakouts(repo, n=5)
     return templates.TemplateResponse(
         request=request,
         name="views/overview.html",
-        context={"chart_json": chart_json, "n_days": 5, "highs": highs, "lows": lows},
+        context={"n_days": 5, "highs": highs, "lows": lows},
     )
 
 
-@router.get("/views/single-stock/{ticker}", response_class=HTMLResponse)
+@router.get("/views/single-stock", response_class=HTMLResponse)
 def view_single_stock(request: Request):
-    stock_data = SingleStockYFinance(ticker)
-    return {
-        "stock_basic_data": stock_data.get_ticker_info(),
-        "stock_momentum": stock_data.get_ticker_momentum(),
-        "stock_news": stock_data.get_ticker_news(),
-    }
     return templates.TemplateResponse(
         request=request,
-        name="views/overview.html",
-        context={"chart_json": chart_json, "n_days": 5, "highs": highs, "lows": lows},
+        name="views/single_stock.html",
+    )
+
+
+@router.get("/partials/single-stock", response_class=HTMLResponse)
+def partial_single_stock(
+    request: Request,
+    ticker: str = "",
+):
+    stock_data = SingleStockYFinance(ticker)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/single_stock.html",
+        context={
+            "ticker": ticker,
+            "stock_basic_data": stock_data.get_ticker_info(),
+            "stock_momentum": stock_data.get_ticker_momentum(),
+            "stock_news": stock_data.get_ticker_news(),
+        },
     )
 
 
@@ -186,6 +196,28 @@ def view_universe(
     )
 
 
+@router.get("/partials/tickers", response_class=HTMLResponse)
+def partial_tickers(
+    request: Request,
+    mc: int = 2_000_000_000,
+    q: str = "",
+    limit: int = 50,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    rows, total_count = _query_tickers(conn, mc=mc, q=q, limit=limit)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/tickers_table.html",
+        context={
+            "rows": rows,
+            "total_count": total_count,
+            "mc": mc,
+            "q": q,
+            "limit": limit,
+        },
+    )
+
+
 @router.get("/views/charts", response_class=HTMLResponse)
 def view_charts(
     request: Request,
@@ -233,26 +265,6 @@ def partial_ytd_returs(
 
 
 # Not in use?
-@router.get("/partials/tickers", response_class=HTMLResponse)
-def partial_tickers(
-    request: Request,
-    mc: int = 2_000_000_000,
-    q: str = "",
-    limit: int = 50,
-    conn: sqlite3.Connection = Depends(get_db),
-):
-    rows, total_count = _query_tickers(conn, mc=mc, q=q, limit=limit)
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/tickers_table.html",
-        context={
-            "rows": rows,
-            "total_count": total_count,
-            "mc": mc,
-            "q": q,
-            "limit": limit,
-        },
-    )
 
 
 # Not in use?
