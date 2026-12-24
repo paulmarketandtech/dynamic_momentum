@@ -12,6 +12,7 @@ from app.analytics.list_of_tickers_generator import (
     select_list_of_tickers_gt_df,
 )
 from app.analytics.ytd_chart import build_ytd_chart_json
+from app.api.yfinance_client import SingleStockYFinance
 from app.db_storage.database import get_db
 from app.dependencies import get_metrics_repo
 from app.routers.returns import _get_returns
@@ -79,12 +80,37 @@ def view_overview(
     conn: sqlite3.Connection = Depends(get_db),
     repo: MetricsRepository = Depends(get_metrics_repo),
 ):
-    chart_json = build_ytd_chart_json(conn)
     highs, lows = _query_breakouts(repo, n=5)
     return templates.TemplateResponse(
         request=request,
         name="views/overview.html",
-        context={"chart_json": chart_json, "n_days": 5, "highs": highs, "lows": lows},
+        context={"n_days": 5, "highs": highs, "lows": lows},
+    )
+
+
+@router.get("/views/single-stock", response_class=HTMLResponse)
+def view_single_stock(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="views/single_stock.html",
+    )
+
+
+@router.get("/partials/single-stock", response_class=HTMLResponse)
+def partial_single_stock(
+    request: Request,
+    ticker: str = "",
+):
+    stock_data = SingleStockYFinance(ticker)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/single_stock.html",
+        context={
+            "ticker": ticker,
+            "stock_basic_data": stock_data.get_ticker_info(),
+            "stock_momentum": stock_data.get_ticker_momentum(),
+            "stock_news": stock_data.get_ticker_news(),
+        },
     )
 
 
@@ -127,6 +153,30 @@ def view_custom_returns(
     )
 
 
+@router.get("/partials/custom-returns", response_class=HTMLResponse)
+def partial_custom_returns(
+    request: Request,
+    start_date: date,
+    end_date: date,
+    mc: int = 2_000_000_000,
+    top_n: int = 25,
+    repo: MetricsRepository = Depends(get_metrics_repo),
+):
+    """It creates the table for view_custom_returns()"""
+    context = _build_custom_returns_context(
+        repo=repo,
+        start_date=start_date,
+        end_date=end_date,
+        mc=mc,
+        top_n=top_n,
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/custom_returns_table.html",
+        context=context,
+    )
+
+
 @router.get("/views/universe", response_class=HTMLResponse)
 def view_universe(
     request: Request,
@@ -143,109 +193,6 @@ def view_universe(
             "q": "",
             "limit": 50,
         },
-    )
-
-
-@router.get("/views/charts", response_class=HTMLResponse)
-def view_charts(
-    request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
-):
-    chart_json = build_ytd_chart_json(conn)
-    return templates.TemplateResponse(
-        request=request,
-        name="views/charts.html",
-        context={"chart_json": chart_json},
-    )
-
-
-"""
-all to be deleted?
-@router.get("/", response_class=HTMLResponse)
-def dashboard(
-    request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
-    repo: MetricsRepository = Depends(get_metrics_repo),
-):
-    chart_json = build_ytd_chart_json(conn)
-    highs, lows = _query_breakouts(repo, n=5)
-    rows, total_count = _query_tickers(conn, mc=2_000_000_000, q="", limit=50)
-
-    max_date = repo.get_max_trading_date()
-    start = date(max_date.year, 1, 1)
-    returns_dict = _get_returns(repo, start, max_date, mc=2_000_000_000)
-
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "chart_json": chart_json,
-            "extra_tickers": "",
-            "n_days": 5,
-            "highs": highs,
-            "lows": lows,
-            "rows": rows,
-            "total_count": total_count,
-            "mc": 2_000_000_000,
-            "q": "",
-            "limit": 50,
-            "end_date": returns_dict["data"],
-            "data_returns": returns_dict["data"],
-        },
-    )
-"""
-
-
-@router.get("/partials/breakouts", response_class=HTMLResponse)
-def partial_breakouts(
-    request: Request,
-    n: int = 5,
-    repo: MetricsRepository = Depends(get_metrics_repo),
-):
-    highs, lows = _query_breakouts(repo, n=n)
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/breakouts_table.html",
-        context={"n_days": n, "highs": highs, "lows": lows},
-    )
-
-
-@router.get("/partials/ytd-returns", response_class=HTMLResponse)
-def partial_ytd_returs(
-    request: Request,
-    repo: MetricsRepository = Depends(get_metrics_repo),
-    mc: int = 2_000_000_000,
-    limit: int = 50,
-):
-    max_date = repo.get_max_trading_date()
-    start = date(max_date.year, 1, 1)
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/ytd_table.html",
-        context=_get_returns(repo, start, max_date, mc),
-    )
-
-
-@router.get("/partials/custom-returns", response_class=HTMLResponse)
-def partial_custom_returns(
-    request: Request,
-    start_date: date,
-    end_date: date,
-    mc: int = 2_000_000_000,
-    top_n: int = 25,
-    repo: MetricsRepository = Depends(get_metrics_repo),
-):
-    context = _build_custom_returns_context(
-        repo=repo,
-        start_date=start_date,
-        end_date=end_date,
-        mc=mc,
-        top_n=top_n,
-    )
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/custom_returns_table.html",
-        context=context,
     )
 
 
@@ -271,6 +218,56 @@ def partial_tickers(
     )
 
 
+@router.get("/views/charts", response_class=HTMLResponse)
+def view_charts(
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    chart_json = build_ytd_chart_json(conn)
+    return templates.TemplateResponse(
+        request=request,
+        name="views/charts.html",
+        context={"chart_json": chart_json},
+    )
+
+
+# TODO: to be deleted?
+"""
+@router.get("/partials/breakouts", response_class=HTMLResponse)
+def partial_breakouts(
+    request: Request,
+    n: int = 5,
+    repo: MetricsRepository = Depends(get_metrics_repo),
+):
+    #Returns 52 week highs/lows for the last n days
+    highs, lows = _query_breakouts(repo, n=n)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/breakouts_table.html",
+        context={"n_days": n, "highs": highs, "lows": lows},
+    )
+
+
+@router.get("/partials/ytd-returns", response_class=HTMLResponse)
+def partial_ytd_returs(
+    request: Request,
+    repo: MetricsRepository = Depends(get_metrics_repo),
+    mc: int = 2_000_000_000,
+    limit: int = 50,
+):
+    max_date = repo.get_max_trading_date()
+    start = date(max_date.year, 1, 1)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/ytd_table.html",
+        context=_get_returns(repo, start, max_date, mc),
+    )
+
+
+# Not in use?
+
+
+# Not in use?
 @router.get("/partials/ytd-chart", response_class=HTMLResponse)
 def partial_ytd_chart(
     request: Request,
@@ -284,3 +281,4 @@ def partial_ytd_chart(
         name="partials/ytd_chart.html",
         context={"chart_json": chart_json},
     )
+"""

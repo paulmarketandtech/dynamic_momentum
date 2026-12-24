@@ -1,0 +1,15 @@
+<h4>Single Stock</h4>
+<form class="control-row"
+      hx-get="/web/partials/single-stock"
+      hx-target="#tickers-container"
+      hx-trigger="submit, change from:#mc, keyup changed delay:350ms from:#q">
+    <div style="flex: 1; min-width: 200px;">
+        <label for="ticker">Search Ticker</label>
+        <input type="search" id="ticker" name="ticker" placeholder="e.g. NVDA...">
+    </div>
+    <div><button type="submit" class="secondary">Submit</button></div>
+</form>
+
+<div id="tickers-container">
+    {% include "partials/single_stock.html" %}
+</div>
